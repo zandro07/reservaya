@@ -1,0 +1,74 @@
+# CI/CD de ReservaYa
+# Cada push o pull request: instala, revisa el código (ESLint), ejecuta las pruebas (Jest)
+# y genera la versión de producción. Si todo pasa en la rama main, se publica en GitHub Pages.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  calidad:
+    name: Lint, pruebas y build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # npm ci si existe package-lock.json (instalación exacta y reproducible)
+      - name: Instalar dependencias
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Revisar código (ESLint)
+        run: npm run lint
+
+      - name: Pruebas automatizadas (Jest + Testing Library)
+        run: npm run test:ci
+
+      # La configuración web de Firebase está en .env.production (claves públicas por diseño)
+      - name: Build de producción
+        run: npm run build
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
+
+      # GitHub Pages no conoce las rutas de React Router: 404.html redirige todo a la app
+      - name: Preparar rutas para GitHub Pages
+        run: cp dist/index.html dist/404.html
+
+      - name: Guardar reporte de cobertura
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura
+          path: coverage/
+
+      - name: Subir sitio
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  desplegar:
+    name: Desplegar en GitHub Pages
+    needs: calidad
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4

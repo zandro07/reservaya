@@ -1,0 +1,43 @@
+rules_version = '2';
+
+// Reglas de seguridad de Cloud Firestore para ReservaYa.
+// Se copian en: Consola de Firebase → Firestore Database → Reglas → Publicar.
+// Validan la forma de los datos en el servidor (no solo en el navegador).
+// Nota académica: el acceso de administrador es un PIN de demostración; en producción
+// se usaría Firebase Authentication y solo el rol "admin" podría editar mesas y ajustes.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function reservaValida(r) {
+      return r.keys().hasAll(['id', 'codigo', 'fecha', 'hora', 'mesaId', 'personas', 'cliente', 'estado'])
+        && r.fecha is string && r.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && r.hora is string && r.hora.matches('^[0-9]{2}:[0-9]{2}$')
+        && r.personas is int && r.personas >= 1 && r.personas <= 10
+        && r.cliente.nombre is string && r.cliente.nombre.size() >= 3
+        && r.cliente.telefono is string && r.cliente.telefono.matches('^[0-9 ]{9,11}$')
+        && r.estado in ['confirmada', 'llego', 'completada', 'cancelada', 'no_asistio'];
+    }
+
+    match /reservas/{id} {
+      allow read: if true;
+      allow create, update: if request.resource.data.id == id && reservaValida(request.resource.data);
+      allow delete: if true; // solo lo usa "Restablecer datos demo"
+    }
+
+    match /mesas/{id} {
+      allow read: if true;
+      allow write: if request.resource == null
+        || (request.resource.data.capacidad is int && request.resource.data.zona in ['Salón', 'Terraza']);
+    }
+
+    match /ajustes/{id} {
+      allow read, write: if true;
+    }
+
+    // Monitoreo: los navegadores solo pueden registrar errores, no leerlos
+    match /monitoreo/{id} {
+      allow create: if true;
+      allow read, update, delete: if false;
+    }
+  }
+}

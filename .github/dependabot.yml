@@ -1,0 +1,16 @@
+# Mantenimiento continuo: Dependabot revisa cada semana si hay versiones nuevas
+# (o parches de seguridad) de las dependencias y abre un pull request.
+# El flujo de CI ejecuta las pruebas en ese pull request antes de aceptarlo.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dependencias:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
