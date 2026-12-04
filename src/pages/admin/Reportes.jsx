@@ -16,8 +16,8 @@ import { GraficoBarras, GraficoBarrasH, GraficoDona } from '../../components/gra
 import { Boton } from '../../components/ui/Boton.jsx'
 
 function descargarCSV(nombre, filas, columnas) {
-  // ﻿ (BOM) para que Excel muestre bien las tildes
-  const blob = new Blob(['﻿' + aCSV(filas, columnas)], { type: 'text/csv;charset=utf-8' })
+  // El BOM (\uFEFF) hace que Excel muestre bien las tildes
+  const blob = new Blob(['\uFEFF' + aCSV(filas, columnas)], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = Object.assign(document.createElement('a'), { href: url, download: `${nombre}.csv` })
   a.click()
